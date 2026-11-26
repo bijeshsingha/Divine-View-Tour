@@ -42,3 +42,6 @@ next-env.d.ts
 
 # backups
 /src/data/backups/
+
+# Never commit customer enquiry exports.
+/src/data/enquiries.json

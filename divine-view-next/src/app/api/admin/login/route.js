@@ -13,7 +13,7 @@ export async function POST(request) {
     const trimmedUser = (username || "").trim();
     const trimmedPass = (password || "").trim();
 
-    if (trimmedUser !== expectedUsername || trimmedPass !== expectedPassword) {
+    if (!expectedPassword || trimmedUser !== expectedUsername || trimmedPass !== expectedPassword) {
       return NextResponse.json(
         { success: false, error: "Invalid username or password." },
         { status: 401 }

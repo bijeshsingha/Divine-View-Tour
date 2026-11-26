@@ -30,6 +30,7 @@ import {
 export default function AdminEnquiriesPage() {
   const [enquiries, setEnquiries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [copiedRef, setCopiedRef] = useState(null);
@@ -44,17 +45,21 @@ export default function AdminEnquiriesPage() {
 
   const loadEnquiries = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const res = await fetch("/api/enquiries");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.enquiries)) {
-        setEnquiries(data.enquiries);
+      if (res.status === 401) {
+        window.location.href = "/admin/login";
+        return;
       }
-    } catch (err) {
-      console.error("Failed to fetch enquiries:", err);
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.enquiries)) throw new Error("Register unavailable");
+      setEnquiries(data.enquiries);
+      setLastRefreshed(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    } catch {
+      setLoadError("Could not load the enquiry register. Please try refreshing.");
     } finally {
       setLoading(false);
-      setLastRefreshed(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     }
   };
 
@@ -93,6 +98,7 @@ export default function AdminEnquiriesPage() {
     <main className="min-h-screen bg-[#F7F3E9] text-[#172C26] pt-24 pb-20">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         
+        {loadError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{loadError}</p>}
         {/* Top Bar: Back link + Title */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

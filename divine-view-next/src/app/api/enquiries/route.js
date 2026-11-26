@@ -1,12 +1,14 @@
-import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
+import { after, NextResponse } from "next/server";
+import { createHash, randomUUID } from "node:crypto";
+import { checkBotId } from "botid/server";
 import nodemailer from "nodemailer";
 import siteConfig from "@/data/siteConfig.json";
 import { appendBookingToGoogleSheet, fetchBookingsFromGoogleSheet } from "@/lib/googleSheets";
 import { verifyAdminRequest } from "@/lib/adminAuth";
 
 // Allowlist of supported enquiry types
+export const maxDuration = 30;
+
 const ALLOWED_TYPES = ["package", "custom_trip", "vehicle_hire", "contact_message", "international"];
 const ALLOWED_CONTACT_METHODS = ["whatsapp", "phone", "email"];
 
@@ -42,7 +44,7 @@ async function sendBookingNotificationEmail(enquiry) {
     "bookings@divineviewtours.com";
 
   const cleanPhone = (enquiry.phone || "").replace(/[^0-9]/g, "");
-  const subject = `[New Booking #${enquiry.serialNumber}] ${enquiry.reference} - ${enquiry.customerName} (${(enquiry.type || "Tour").toUpperCase()})`;
+  const subject = `[New Booking ${enquiry.serialNumber == null ? "pending" : "#" + enquiry.serialNumber}] ${enquiry.reference} - ${enquiry.customerName} (${(enquiry.type || "Tour").toUpperCase()})`;
 
   const html = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #172C26; max-width: 600px; margin: 0 auto; border: 1px solid #DEDCCD; border-radius: 12px; overflow: hidden; background-color: #FFFDF7;">
@@ -53,7 +55,7 @@ async function sendBookingNotificationEmail(enquiry) {
 
       <div style="padding: 24px;">
         <div style="background-color: #E9F0EA; border-left: 4px solid #103F36; padding: 12px 16px; margin-bottom: 20px; border-radius: 4px;">
-          <strong style="color: #103F36; font-size: 14px;">Serial Number:</strong> #${enquiry.serialNumber}<br>
+          <strong style="color: #103F36; font-size: 14px;">Serial Number:</strong> ${enquiry.serialNumber == null ? "pending" : "#" + enquiry.serialNumber}<br>
           <strong style="color: #103F36; font-size: 14px;">Enquiry Reference:</strong> <span style="font-family: monospace; font-size: 16px; font-weight: bold; color: #103F36;">${enquiry.reference}</span><br>
           <strong style="color: #103F36; font-size: 14px;">Booking Type:</strong> ${(enquiry.type || "").toUpperCase()}
         </div>
@@ -146,7 +148,7 @@ async function sendBookingNotificationEmail(enquiry) {
   const text = `
 NEW BOOKING ENQUIRY - DIVINE VIEW TOURS
 ---------------------------------------
-Serial Number: #${enquiry.serialNumber}
+Serial Number: ${enquiry.serialNumber == null ? "pending" : "#" + enquiry.serialNumber}
 Reference: ${enquiry.reference}
 Type: ${(enquiry.type || "").toUpperCase()}
 Date Logged: ${enquiry.createdAt}
@@ -181,9 +183,12 @@ CONNECT:
         port: smtpPort,
         secure: smtpSecure,
         auth: { user: smtpUser, pass: smtpPass },
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 8000,
       });
 
-      await transporter.sendMail({
+      const delivery = await transporter.sendMail({
         from: smtpFrom,
         to: recipients,
         replyTo: enquiry.email || undefined,
@@ -192,7 +197,8 @@ CONNECT:
         html,
       });
 
-      console.log(`[Email Dispatched via SMTP] Booking #${enquiry.serialNumber} sent to ${recipients}`);
+      if (!delivery.accepted?.length) throw new Error("SMTP accepted no recipients");
+      console.log(`[Email Dispatched via SMTP] Booking ${enquiry.serialNumber == null ? "pending" : "#" + enquiry.serialNumber} sent to ${recipients}`);
       smtpResult = { sent: true, provider: "smtp", recipient: recipients };
     } catch (mailErr) {
       console.error("[SMTP Error] Failed to dispatch email:", mailErr.message);
@@ -202,11 +208,12 @@ CONNECT:
 
   // FormSubmit relay (completely disabled unless explicitly enabled via ENABLE_FORMSUBMIT=true)
   let relayResult = null;
-  if (process.env.ENABLE_FORMSUBMIT === "true") {
+  if (!smtpResult?.sent && process.env.ENABLE_FORMSUBMIT === "true") {
     const primaryEmail = (recipients.split(",")[0] || "info@divineviewtours.com").trim();
     try {
       const relayRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(primaryEmail)}`, {
         method: "POST",
+        signal: AbortSignal.timeout(6000),
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
@@ -216,7 +223,7 @@ CONNECT:
         body: JSON.stringify({
           _subject: subject,
           Reference_Code: enquiry.reference,
-          Serial: `#${enquiry.serialNumber}`,
+          Serial: `${enquiry.serialNumber == null ? "pending" : "#" + enquiry.serialNumber}`,
           Customer_Name: enquiry.customerName,
           Phone: enquiry.phone,
           Email: enquiry.email || "Not provided",
@@ -232,7 +239,7 @@ CONNECT:
       });
 
       const relayJson = await relayRes.json();
-      console.log(`[Live Email Relay to ${primaryEmail}]:`, relayJson);
+      if (!relayRes.ok || ![true, "true"].includes(relayJson?.success)) throw new Error("Relay did not acknowledge the enquiry");
       relayResult = { sent: true, provider: "formsubmit", response: relayJson };
     } catch (relayErr) {
       console.warn("[Live Email Relay Notice]:", relayErr.message);
@@ -248,12 +255,81 @@ CONNECT:
   };
 }
 
+function json(body, init) {
+  return NextResponse.json(body, { ...init, headers: { "Cache-Control": "private, no-store" } });
+}
+
+// Coalesce concurrent retries within the same server instance. The reference is
+// stable across instances for the same attempt; Sheets can use it to deduplicate.
+const attempts = new Map();
+async function recordOnce(key, type, data) {
+  const now = Date.now();
+  for (const [id, entry] of attempts) {
+    if (entry.expires <= now) attempts.delete(id);
+  }
+  if (attempts.has(key)) return attempts.get(key).promise;
+  if (attempts.size >= 500) return null;
+
+  const promise = (async () => {
+    const reference = `DVT-${new Date().getUTCFullYear()}-${key.slice(0, 20).toUpperCase()}`;
+    const enquiry = {
+      id: reference,
+      reference,
+      serialNumber: null,
+      type,
+      status: "new",
+      createdAt: new Date().toISOString(),
+      ...data,
+    };
+    const sheet = await appendBookingToGoogleSheet(enquiry);
+    if (sheet.sent) {
+      if (typeof sheet.reference === "string" && /^DVT-[0-9]{4}-[0-9A-Z]{4,32}$/i.test(sheet.reference)) {
+        enquiry.reference = sheet.reference;
+      }
+      enquiry.serialNumber = Number.isInteger(sheet.serialNumber) ? sheet.serialNumber : null;
+      // The record is already saved. Run the notification after responding.
+      after(() => sendBookingNotificationEmail(enquiry).catch(() => {}));
+    } else {
+      const email = await sendBookingNotificationEmail(enquiry).catch(() => ({ sent: false }));
+      if (!email.sent) return null;
+    }
+    return { reference: enquiry.reference, serialNumber: enquiry.serialNumber };
+  })();
+  attempts.set(key, { promise, expires: now + 10 * 60 * 1000 });
+  try {
+    const result = await promise;
+    if (!result) attempts.delete(key);
+    return result;
+  } catch (err) {
+    attempts.delete(key);
+    throw err;
+  }
+}
+
 export async function POST(request) {
   try {
-    // 1. Enforce payload size limit (max 16KB to prevent resource exhaustion / DoS)
-    const rawBody = await request.text();
-    if (rawBody.length > 16384) {
-      return NextResponse.json(
+    if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      return json({ success: false, error: "Expected a JSON enquiry." }, { status: 415 });
+    }
+    const reader = request.body?.getReader();
+    const decoder = new TextDecoder();
+    let rawBody = "";
+    let size = 0;
+    if (reader) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 16384) {
+          await reader.cancel();
+          break;
+        }
+        rawBody += decoder.decode(value, { stream: true });
+      }
+      rawBody += decoder.decode();
+    }
+    if (size > 16384) {
+      return json(
         { success: false, error: "Payload exceeds size limit (16KB maximum)" },
         { status: 413 }
       );
@@ -263,25 +339,24 @@ export async function POST(request) {
     try {
       body = JSON.parse(rawBody);
     } catch {
-      return NextResponse.json(
+      return json(
         { success: false, error: "Invalid JSON format" },
         { status: 400 }
       );
     }
 
-    // 1b. Discreet Spam Honeypot Protection
-    if (body.website_hp && String(body.website_hp).trim() !== "") {
-      return NextResponse.json({
-        success: true,
-        reference: "DVT-2026-0000",
-        message: "Enquiry logged and queued successfully",
-      });
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ success: false, error: "Invalid enquiry payload." }, { status: 400 });
+    }
+
+    if (body.website_hp != null && body.website_hp !== "") {
+      return json({ success: false, error: "Couldn’t verify the submission. Please refresh and try again." }, { status: 403 });
     }
 
     // 2. Validate enquiry type
     const enquiryType = body.type;
     if (!enquiryType || !ALLOWED_TYPES.includes(enquiryType)) {
-      return NextResponse.json(
+      return json(
         { success: false, error: `Invalid enquiry type. Must be one of: ${ALLOWED_TYPES.join(", ")}` },
         { status: 400 }
       );
@@ -298,7 +373,7 @@ export async function POST(request) {
 
     // 4. Validate phone
     const phone = sanitizeString(body.phone, 25);
-    if (!phone || !isValidPhone(phone)) {
+    if ((!phone && !(enquiryType === "international" && body.email)) || (phone && !isValidPhone(phone))) {
       errors.phone = "A valid contact phone or WhatsApp number is required.";
     }
 
@@ -311,10 +386,10 @@ export async function POST(request) {
     // 6. Validate contact preference
     const preferredContact = ALLOWED_CONTACT_METHODS.includes(body.preferredContact)
       ? body.preferredContact
-      : "whatsapp";
+      : phone ? "whatsapp" : "email";
 
     if (Object.keys(errors).length > 0) {
-      return NextResponse.json(
+      return json(
         { success: false, error: "Validation failed", errors },
         { status: 400 }
       );
@@ -394,91 +469,35 @@ export async function POST(request) {
       sanitizedData.message = sanitizeString(body.message, 2000);
     }
 
-    // 8. Read existing enquiries to generate sequential zero-indexed serial number
-    const enquiriesFilePath = path.join(process.cwd(), "src", "data", "enquiries.json");
-    let enquiriesList = [];
-
+    const testBot = process.env.NODE_ENV === "development" && process.env.DVT_BOTID_TEST === "BAD-BOT";
+    let verification;
     try {
-      if (fs.existsSync(enquiriesFilePath)) {
-        const fileContent = fs.readFileSync(enquiriesFilePath, "utf-8");
-        enquiriesList = JSON.parse(fileContent);
-        if (!Array.isArray(enquiriesList)) enquiriesList = [];
-      }
-    } catch (e) {
-      console.error("Warning: Could not read existing enquiries file:", e.message);
-      enquiriesList = [];
+      verification = await checkBotId({
+        advancedOptions: { checkLevel: "basic" },
+        ...(testBot ? { developmentOptions: { bypass: "BAD-BOT" } } : {}),
+      });
+    } catch {
+      return json({ success: false, error: "Verification is temporarily unavailable. Please try again." }, { status: 503 });
+    }
+    if (verification.isBot !== false) {
+      return json({ success: false, error: "Couldn’t verify the submission. Please refresh and try again." }, { status: 403 });
     }
 
-    // 9. Generate strictly incrementing serial number and reference code: DVT-2026-0000, DVT-2026-0001, etc.
-    let maxSerial = -1;
-    for (const item of enquiriesList) {
-      if (typeof item.serialNumber === "number" && item.serialNumber > maxSerial) {
-        maxSerial = item.serialNumber;
-      } else if (typeof item.reference === "string") {
-        const match = item.reference.match(/DVT-\d{4}-(\d+)/);
-        if (match) {
-          const parsed = parseInt(match[1], 10);
-          // Only count sequential 4-digit counters (< 1000) so old random 4-digit IDs don't offset the counter
-          if (!isNaN(parsed) && parsed < 1000 && parsed > maxSerial) {
-            maxSerial = parsed;
-          }
-        }
-      }
+    const submissionId = typeof body.submissionId === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(body.submissionId)
+      ? body.submissionId.toLowerCase()
+      : randomUUID();
+    const attemptKey = createHash("sha256")
+      .update(JSON.stringify([submissionId, enquiryType, sanitizedData]))
+      .digest("hex");
+    const result = await recordOnce(attemptKey, enquiryType, sanitizedData);
+    if (!result) {
+      return json({ success: false, error: "We couldn’t confirm receipt. Please try again or contact our team." }, { status: 503 });
     }
-    const serialNumber = maxSerial >= 0 ? maxSerial + 1 : enquiriesList.length;
-    const serialPadded = String(serialNumber).padStart(4, "0");
-    const reference = `DVT-2026-${serialPadded}`;
-
-    const newEnquiry = {
-      id: `enq-${Date.now()}`,
-      serialNumber,
-      reference,
-      type: enquiryType,
-      status: "new",
-      createdAt: new Date().toISOString(),
-      ...sanitizedData,
-    };
-
-    // 10. Record in live Google Spreadsheet via webhook
-    const sheetResult = await appendBookingToGoogleSheet(newEnquiry);
-    newEnquiry.googleSheets = sheetResult;
-
-    // If Google Sheets assigned a sequential ID, adopt it
-    let assignedSerial = serialNumber;
-    let assignedRef = reference;
-    if (sheetResult && sheetResult.sent && sheetResult.serialNumber != null) {
-      assignedSerial = sheetResult.serialNumber;
-      assignedRef = sheetResult.reference || `DVT-2026-${String(assignedSerial).padStart(4, "0")}`;
-      newEnquiry.serialNumber = assignedSerial;
-      newEnquiry.reference = assignedRef;
-    }
-
-    // 11. Dispatch notification email to business inbox with confirmed reference & serial
-    const emailResult = await sendBookingNotificationEmail(newEnquiry);
-    newEnquiry.emailNotification = emailResult;
-
-    // 12. Persist enquiry safely with bounded array size (max 500 records)
-    enquiriesList.unshift(newEnquiry);
-    if (enquiriesList.length > 500) {
-      enquiriesList = enquiriesList.slice(0, 500);
-    }
-
-    try {
-      fs.writeFileSync(enquiriesFilePath, JSON.stringify(enquiriesList, null, 2), "utf-8");
-    } catch (writeErr) {
-      console.warn("Storage notice (non-fatal in read-only serverless):", writeErr.message);
-    }
-
-    return NextResponse.json({
-      success: true,
-      serialNumber: assignedSerial,
-      reference: assignedRef,
-      message: "Enquiry validated, logged, and routed to business email successfully",
-    });
+    return json({ success: true, ...result }, { status: 201 });
   } catch (error) {
     // Sanitize server-side error logging: never log sensitive request payloads
     console.error("Enquiry API internal processing error:", error.message);
-    return NextResponse.json(
+    return json(
       { success: false, error: "An unexpected error occurred. Please try again or contact us via WhatsApp." },
       { status: 500 }
     );
@@ -487,91 +506,27 @@ export async function POST(request) {
 
 export async function GET(request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const ref = searchParams.get("ref");
-
-    // When fetching all enquiries (dashboard view), require valid admin authentication
-    if (!ref) {
-      const isAuthorized = await verifyAdminRequest(request);
-      if (!isAuthorized) {
-        return NextResponse.json(
-          { success: false, error: "Unauthorized access. Admin authentication required." },
-          { status: 401 }
-        );
-      }
+    // A reference is a receipt number, never an access credential.
+    if (!(await verifyAdminRequest(request))) {
+      return json({ success: false, error: "Admin authentication required." }, { status: 401 });
     }
 
-    // Try fetching live bookings from Google Sheet first
-    const sheetsList = await fetchBookingsFromGoogleSheet();
-
-    const enquiriesFilePath = path.join(process.cwd(), "src", "data", "enquiries.json");
-    let localList = [];
-
-    if (fs.existsSync(enquiriesFilePath)) {
-      try {
-        const fileContent = fs.readFileSync(enquiriesFilePath, "utf-8");
-        localList = JSON.parse(fileContent);
-        if (!Array.isArray(localList)) localList = [];
-      } catch {
-        localList = [];
-      }
+    const enquiries = await fetchBookingsFromGoogleSheet();
+    if (!Array.isArray(enquiries)) {
+      return json({ success: false, error: "The enquiry register is temporarily unavailable." }, { status: 503 });
     }
-
-    // Prioritize Google Sheets if connected and non-empty, otherwise use local archive
-    const enquiriesList = Array.isArray(sheetsList) && sheetsList.length > 0 ? sheetsList : localList;
-
+    const ref = new URL(request.url).searchParams.get("ref")?.trim().toLowerCase();
     if (ref) {
-      const cleanRef = ref.trim().toLowerCase();
-      const found = enquiriesList.find(
-        (e) => (e.reference && e.reference.toLowerCase() === cleanRef) || (e.id && e.id.toLowerCase() === cleanRef)
+      const enquiry = enquiries.find((row) =>
+        [row.reference, row.id].some((value) => typeof value === "string" && value.toLowerCase() === ref)
       );
-
-      if (!found) {
-        // Also check localList as fallback if sheetsList didn't have it
-        const fallbackFound = localList.find(
-          (e) => (e.reference && e.reference.toLowerCase() === cleanRef) || (e.id && e.id.toLowerCase() === cleanRef)
-        );
-        if (fallbackFound) {
-          return NextResponse.json({ success: true, enquiry: fallbackFound });
-        }
-
-        return NextResponse.json(
-          { success: false, error: `Enquiry with reference ${ref} not found.` },
-          { status: 404 }
-        );
-      }
-
-      // Merge local details (tier, countryOfResidence, utms, raw phone) if available
-      const localMatch = localList.find(
-        (e) => (e.reference && e.reference.toLowerCase() === cleanRef) || (e.id && e.id.toLowerCase() === cleanRef)
-      );
-      const merged = localMatch
-        ? {
-            ...localMatch,
-            ...found,
-            phone: localMatch.phone && !localMatch.phone.includes("ERROR") ? localMatch.phone : found.phone,
-            tier: localMatch.tier || found.tier,
-            countryOfResidence: localMatch.countryOfResidence || found.countryOfResidence,
-            utm_source: localMatch.utm_source || found.utm_source,
-            utm_campaign: localMatch.utm_campaign || found.utm_campaign,
-            utm_medium: localMatch.utm_medium || found.utm_medium,
-          }
-        : found;
-
-      return NextResponse.json({ success: true, enquiry: merged });
+      return enquiry
+        ? json({ success: true, enquiry })
+        : json({ success: false, error: "Enquiry not found." }, { status: 404 });
     }
 
-    return NextResponse.json({
-      success: true,
-      total: enquiriesList.length,
-      enquiries: enquiriesList,
-      source: Array.isArray(sheetsList) && sheetsList.length > 0 ? "google_sheets" : "local_file"
-    });
-  } catch (error) {
-    console.error("GET enquiries error:", error.message);
-    return NextResponse.json(
-      { success: false, error: "Failed to retrieve enquiries data." },
-      { status: 500 }
-    );
+    return json({ success: true, total: enquiries.length, enquiries, source: "google_sheets" });
+  } catch {
+    return json({ success: false, error: "Failed to retrieve enquiries data." }, { status: 500 });
   }
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { submitEnquiry, ENQUIRY_ERROR } from "@/lib/enquiryClient";
+import { EnquiryFormError, EnquiryHoneypot } from "@/components/EnquiryFormFeedback";
+
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
@@ -113,6 +116,9 @@ export default function CustomTripPlanner() {
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const attempt = useRef(null);
+  const honeypot = useRef("");
   const [fieldErrors, setFieldErrors] = useState({});
 
   // Form State (preserved across steps)
@@ -208,6 +214,8 @@ export default function CustomTripPlanner() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError("");
     const errors = {};
 
     if (!formData.customerName.trim()) {
@@ -229,23 +237,15 @@ export default function CustomTripPlanner() {
       : `${formData.countryCode || "+91"} ${cleanPhone}`.trim();
 
     try {
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "custom_trip",
-          ...formData,
-          phone: fullPhone,
-        }),
-      });
-
-      const data = await res.json();
-      const ref = data.reference || "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&type=custom`);
+      await submitEnquiry({
+        type: "custom_trip",
+        ...formData,
+        phone: fullPhone,
+        website_hp: honeypot.current,
+      }, attempt);
+      router.push("/enquiry/received");
     } catch (err) {
-      console.error(err);
-      const ref = "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&type=custom`);
+      setSubmitError(err instanceof Error && err.name !== "TypeError" ? err.message : ENQUIRY_ERROR);
     } finally {
       setIsSubmitting(false);
     }
@@ -833,6 +833,9 @@ export default function CustomTripPlanner() {
             </div>
           </div>
         )}
+
+        {currentStep === 4 && <EnquiryHoneypot onChange={(e) => { honeypot.current = e.target.value; }} />}
+        <EnquiryFormError message={submitError} />
 
         {/* Predictable Form Footer Navigation */}
         <div className="mt-8 pt-6 border-t border-[#DDD7CA] flex items-center justify-between gap-3">

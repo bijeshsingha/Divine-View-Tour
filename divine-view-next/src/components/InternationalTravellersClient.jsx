@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { submitEnquiry, ENQUIRY_ERROR } from "@/lib/enquiryClient";
+import { EnquiryFormError, EnquiryHoneypot } from "@/components/EnquiryFormFeedback";
+
+import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -186,11 +189,12 @@ export default function InternationalTravellersClient() {
     childrenCount: 0,
     dietaryOrAccessibility: "",
     notes: "",
-    website_hp: "",
   });
 
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const attempt = useRef(null);
 
   useEffect(() => {
     initCampaignTracking();
@@ -230,6 +234,8 @@ export default function InternationalTravellersClient() {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError("");
     setIsSubmitting(true);
     setFormErrors({});
 
@@ -252,58 +258,45 @@ export default function InternationalTravellersClient() {
     }
 
     try {
-      const fullPhone = formData.phone.startsWith("+")
+      const fullPhone = !formData.phone.trim() ? "" : formData.phone.startsWith("+")
         ? formData.phone
         : `${formData.countryCode} ${formData.phone}`.trim();
 
       const campaignData = getCampaignData();
 
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "international",
-          packageId: formData.packageInterest,
-          packageTitle:
-            formData.packageInterest === "kaziranga-wildlife-tour-from-guwahati"
-              ? "Assam Wildlife: Kaziranga Rhino Safari (4D/3N)"
-              : formData.packageInterest === "meghalaya-kaziranga-combo-tour"
-              ? "Meghalaya & Kaziranga: Highlands and Wildlife Safari (8D/7N)"
-              : formData.packageInterest === "meghalaya-5-day-tour-from-guwahati"
-              ? "Meghalaya Highlands & Waterfalls (5D/4N)"
-              : formData.packageInterest === "tawang-7-day-tour-from-guwahati"
-              ? "Tawang & Western Arunachal (7D/6N)"
-              : "Custom Private Northeast Journey",
-          tier: formData.tier,
-          customerName: formData.customerName,
-          countryOfResidence: formData.countryOfResidence,
-          countryCode: formData.countryCode,
-          phone: fullPhone,
-          email: formData.email,
-          preferredContact: formData.preferredContact,
-          flexibleMonth: formData.travelMonth,
-          adults: parseInt(formData.adults, 10) || 2,
-          childrenCount: parseInt(formData.childrenCount, 10) || 0,
-          travellers: `${formData.adults} adults${formData.childrenCount > 0 ? `, ${formData.childrenCount} children` : ""}`,
-          notes: `Interested Trip: ${formData.packageInterest}. Preferred Tier: ${formData.tier}. Dietary/Access: ${formData.dietaryOrAccessibility}. Notes: ${formData.notes}`,
-          website_hp: formData.website_hp,
-          ...campaignData,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.reference) {
-        trackEnquirySubmitted(data.reference, formData.packageInterest);
-        router.push(`/enquiry/received?ref=${data.reference}&pkg=${formData.packageInterest}`);
-      } else if (data.errors) {
-        setFormErrors(data.errors);
-      } else {
-        alert(data.error || "Please check your details and try again.");
-      }
+      const data = await submitEnquiry({
+        type: "international",
+        packageId: formData.packageInterest,
+        packageTitle:
+          formData.packageInterest === "kaziranga-wildlife-tour-from-guwahati"
+            ? "Assam Wildlife: Kaziranga Rhino Safari (4D/3N)"
+            : formData.packageInterest === "meghalaya-kaziranga-combo-tour"
+            ? "Meghalaya & Kaziranga: Highlands and Wildlife Safari (8D/7N)"
+            : formData.packageInterest === "meghalaya-5-day-tour-from-guwahati"
+            ? "Meghalaya Highlands & Waterfalls (5D/4N)"
+            : formData.packageInterest === "tawang-7-day-tour-from-guwahati"
+            ? "Tawang & Western Arunachal (7D/6N)"
+            : "Custom Private Northeast Journey",
+        tier: formData.tier,
+        customerName: formData.customerName,
+        countryOfResidence: formData.countryOfResidence,
+        countryCode: formData.countryCode,
+        phone: fullPhone,
+        email: formData.email,
+        preferredContact: fullPhone ? formData.preferredContact : "email",
+        flexibleMonth: formData.travelMonth,
+        adults: parseInt(formData.adults, 10) || 2,
+        childrenCount: parseInt(formData.childrenCount, 10) || 0,
+        travellers: `${formData.adults} adults${formData.childrenCount > 0 ? `, ${formData.childrenCount} children` : ""}`,
+        notes: `Interested Trip: ${formData.packageInterest}. Preferred Tier: ${formData.tier}. Dietary/Access: ${formData.dietaryOrAccessibility}. Notes: ${formData.notes}`,
+        ...campaignData,
+        website_hp: new FormData(e.currentTarget).get("website_hp") || "",
+      }, attempt);
+      try { trackEnquirySubmitted(data.reference, formData.packageInterest); } catch { /* Analytics must not affect the receipt. */ }
+      router.push("/enquiry/received");
     } catch (err) {
-      console.error("International enquiry error:", err);
-      const fallbackRef = "DVT-INT-2026";
-      router.push(`/enquiry/received?ref=${fallbackRef}&pkg=${formData.packageInterest}`);
+      if (err.fields) setFormErrors(err.fields);
+      setSubmitError(err instanceof Error && err.name !== "TypeError" ? err.message : ENQUIRY_ERROR);
     } finally {
       setIsSubmitting(false);
     }
@@ -1252,19 +1245,7 @@ export default function InternationalTravellersClient() {
             </div>
 
             <form onSubmit={handleFormSubmit} className="space-y-5" noValidate>
-              {/* Bot Honeypot */}
-              <div className="hidden" aria-hidden="true">
-                <label htmlFor="website_hp">Leave this empty</label>
-                <input
-                  type="text"
-                  id="website_hp"
-                  name="website_hp"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={formData.website_hp}
-                  onChange={handleInputChange}
-                />
-              </div>
+              <EnquiryHoneypot />
 
               {/* Row 1: Name and Country of Residence */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1519,6 +1500,7 @@ export default function InternationalTravellersClient() {
                   <span>Transparent itemized billing</span>
                 </div>
               </div>
+              <EnquiryFormError message={submitError} />
             </form>
 
             {/* Direct Instant Contact Option */}

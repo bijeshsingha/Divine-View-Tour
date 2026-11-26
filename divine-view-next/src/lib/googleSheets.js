@@ -57,9 +57,6 @@ export async function appendBookingToGoogleSheet(enquiry) {
   };
 
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000); // 7-second safe timeout
-
     const response = await fetch(webhookUrl, {
       method: "POST",
       headers: {
@@ -67,26 +64,19 @@ export async function appendBookingToGoogleSheet(enquiry) {
         "Accept": "application/json",
       },
       body: JSON.stringify(payload),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(9000),
     });
 
-    clearTimeout(timeoutId);
-
-    const resultText = await response.text();
-    let resultJson = null;
-    try {
-      resultJson = JSON.parse(resultText);
-    } catch {
-      resultJson = { raw: resultText };
+    const result = await response.json();
+    if (!response.ok || !(result?.status === "success" || result?.success === true)) {
+      return { sent: false, provider: "google_sheets" };
     }
 
-    console.log(`[Google Sheets] Booking ${enquiry.reference} appended successfully.`);
     return {
       sent: true,
       provider: "google_sheets",
-      serialNumber: resultJson?.serialNumber,
-      reference: resultJson?.reference,
-      response: resultJson,
+      serialNumber: result.serialNumber,
+      reference: result.reference,
     };
   } catch (err) {
     console.warn(`[Google Sheets Warning] Could not append booking ${enquiry.reference}:`, err.message);
@@ -120,7 +110,7 @@ export async function fetchBookingsFromGoogleSheet() {
     clearTimeout(timeoutId);
 
     const data = await res.json();
-    if (data && Array.isArray(data.enquiries)) {
+    if (res.ok && data?.success !== false && Array.isArray(data?.enquiries)) {
       return data.enquiries;
     }
     return null;

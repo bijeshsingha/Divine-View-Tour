@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { submitEnquiry, ENQUIRY_ERROR } from "@/lib/enquiryClient";
+import { EnquiryFormError, EnquiryHoneypot } from "@/components/EnquiryFormFeedback";
+
+import { useRef, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Car,
@@ -139,6 +142,8 @@ export default function VehicleHireClient() {
   const [email, setEmail] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const attempt = useRef(null);
 
   useEffect(() => {
     if (paramDest) {
@@ -160,35 +165,29 @@ export default function VehicleHireClient() {
 
   const handleVehicleEnquiry = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError("");
     setIsSubmitting(true);
 
     try {
       const fullPhone = phone.startsWith("+") ? phone : `${countryCode} ${phone}`.trim();
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "vehicle_hire",
-          routeName: activeRoute.name,
-          vehicleType: selectedVehicle,
-          days: Math.max(activeRoute.minDays, daysCount),
-          startDate,
-          customerName,
-          phone: fullPhone,
-          email,
-          specialRequests,
-          estimatedDailyRate: dailyRate,
-          estimatedTotal
-        }),
-      });
-
-      const data = await res.json();
-      const ref = data.reference || "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&type=vehicle`);
+      await submitEnquiry({
+        type: "vehicle_hire",
+        routeName: activeRoute.name,
+        vehicleType: selectedVehicle,
+        days: Math.max(activeRoute.minDays, daysCount),
+        startDate,
+        customerName,
+        phone: fullPhone,
+        email,
+        specialRequests,
+        estimatedDailyRate: dailyRate,
+        estimatedTotal,
+        website_hp: new FormData(e.currentTarget).get("website_hp") || "",
+      }, attempt);
+      router.push("/enquiry/received");
     } catch (err) {
-      console.error(err);
-      const ref = "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&type=vehicle`);
+      setSubmitError(err instanceof Error && err.name !== "TypeError" ? err.message : ENQUIRY_ERROR);
     } finally {
       setIsSubmitting(false);
     }
@@ -352,6 +351,7 @@ export default function VehicleHireClient() {
         </div>
 
         <form onSubmit={handleVehicleEnquiry} className="space-y-6">
+          <EnquiryHoneypot />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Route / Service Selector */}
             <div className="sm:col-span-2 space-y-1">
@@ -545,6 +545,7 @@ export default function VehicleHireClient() {
               <span>Email Bookings</span>
             </a>
           </div>
+          <EnquiryFormError message={submitError} />
         </form>
       </section>
 

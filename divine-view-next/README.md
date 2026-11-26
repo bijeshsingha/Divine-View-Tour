@@ -34,3 +34,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### Enquiries: production setup and testing
+
+- Use a strong, unique `ADMIN_PASSWORD` and a random `ADMIN_SESSION_SECRET` in Vercel. There is no fallback password. Changing these values invalidates previous sessions.
+- Set `GOOGLE_SHEETS_WEBHOOK_URL` to the approved booking register integration. Without it the admin register is unavailable. Never publish the webhook URL or commit customer data. The current Apps Script deployment uses a private URL as its only access control; review its access settings separately.
+- A receipt requires a positive acknowledgement from the booking Sheet or a configured delivery provider. The receipt page never looks up a guest by reference. Vercel BotID Basic covers the enquiry POST across the five site form types; no paid Deep Analysis setting is required.
+- Run the isolated synthetic tests from this directory (Node 22+): `node scripts/test-enquiry-flow.mjs`, `node scripts/test-enquiry-flow.mjs bot`, and `node scripts/test-enquiry-flow.mjs defaults`. Run them sequentially with the local dev server stopped.

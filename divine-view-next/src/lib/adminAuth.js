@@ -6,20 +6,20 @@
  */
 
 const DEFAULT_ADMIN_USERNAME = "admin";
-const DEFAULT_ADMIN_PASSWORD = "divineview2026";
-const DEFAULT_SESSION_SECRET = "dvt_admin_secure_vault_token_2026";
 
 export function getAdminUsername() {
   return process.env.ADMIN_USERNAME || DEFAULT_ADMIN_USERNAME;
 }
 
 export function getAdminPassword() {
-  return process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD;
+  const password = process.env.ADMIN_PASSWORD;
+  return password && password !== "divineview2026" ? password : null;
 }
 
 export async function generateAdminToken() {
-  const secret = process.env.ADMIN_SESSION_SECRET || DEFAULT_SESSION_SECRET;
+  const secret = process.env.ADMIN_SESSION_SECRET || "dvt-admin-session-v2";
   const password = getAdminPassword();
+  if (!password) return null;
   const rawString = `${password}:${secret}`;
   
   const data = new TextEncoder().encode(rawString);

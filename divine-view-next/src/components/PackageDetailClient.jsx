@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { submitEnquiry, ENQUIRY_ERROR } from "@/lib/enquiryClient";
+import { EnquiryFormError, EnquiryHoneypot } from "@/components/EnquiryFormFeedback";
+
+import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -42,6 +45,8 @@ export default function PackageDetailClient({ pkg }) {
   const [activeImage, setActiveImage] = useState(pkg.heroImage);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const attempt = useRef(null);
   const [formErrors, setFormErrors] = useState({});
 
   // Enquiry modal & inline form state
@@ -60,7 +65,6 @@ export default function PackageDetailClient({ pkg }) {
     preferredContact: "whatsapp",
     budget: "",
     notes: queryMonth ? `Preferred Travel Month: ${queryMonth}` : "",
-    website_hp: "",
   });
 
   // Initialize campaign tracking
@@ -95,6 +99,8 @@ export default function PackageDetailClient({ pkg }) {
 
   const handleEnquirySubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError("");
     setIsSubmitting(true);
     setFormErrors({});
 
@@ -105,33 +111,20 @@ export default function PackageDetailClient({ pkg }) {
 
       const campaignData = getCampaignData();
 
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "package",
-          packageId: pkg.id,
-          packageTitle: pkg.title,
-          ...formData,
-          ...campaignData,
-          phone: fullPhone,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.reference) {
-        trackEnquirySubmitted(data.reference, pkg.slug);
-        router.push(`/enquiry/received?ref=${data.reference}&pkg=${pkg.slug}`);
-      } else if (data.errors) {
-        setFormErrors(data.errors);
-      } else {
-        alert(data.error || "Please check your inputs and try again.");
-      }
+      const data = await submitEnquiry({
+        type: "package",
+        packageId: pkg.id,
+        packageTitle: pkg.title,
+        ...formData,
+        ...campaignData,
+        phone: fullPhone,
+        website_hp: new FormData(e.currentTarget).get("website_hp") || "",
+      }, attempt);
+      try { trackEnquirySubmitted(data.reference, pkg.slug); } catch { /* Analytics must not affect the receipt. */ }
+      router.push("/enquiry/received");
     } catch (err) {
-      console.error("Enquiry submission error:", err);
-      // Fallback redirect with generated reference
-      const ref = "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&pkg=${pkg.slug}`);
+      if (err.fields) setFormErrors(err.fields);
+      setSubmitError(err instanceof Error && err.name !== "TypeError" ? err.message : ENQUIRY_ERROR);
     } finally {
       setIsSubmitting(false);
     }
@@ -458,16 +451,7 @@ export default function PackageDetailClient({ pkg }) {
               </div>
 
               <form onSubmit={handleEnquirySubmit} className="space-y-4 text-xs sm:text-sm">
-                {/* Honeypot field (hidden from real users) */}
-                <input
-                  type="text"
-                  name="website_hp"
-                  value={formData.website_hp}
-                  onChange={(e) => setFormData({ ...formData, website_hp: e.target.value })}
-                  style={{ display: "none" }}
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
+                <EnquiryHoneypot />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -650,6 +634,7 @@ export default function PackageDetailClient({ pkg }) {
                 <p className="text-[11px] text-[#59665E] text-center pt-1">
                   Guaranteed response within 2 hours · Direct Guwahati operations desk · Never any spam
                 </p>
+                <EnquiryFormError message={submitError} />
               </form>
             </div>
           </div>
@@ -822,6 +807,7 @@ export default function PackageDetailClient({ pkg }) {
             </div>
 
             <form onSubmit={handleEnquirySubmit} className="space-y-4 text-xs sm:text-sm">
+              <EnquiryHoneypot />
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="avail-date" className="font-bold text-[#59665E] block mb-1">
@@ -950,6 +936,7 @@ export default function PackageDetailClient({ pkg }) {
                   bookings@divineviewtours.com
                 </a>
               </div>
+              <EnquiryFormError message={submitError} />
             </form>
           </div>
         </div>

@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { submitEnquiry, ENQUIRY_ERROR } from "@/lib/enquiryClient";
+import { EnquiryFormError, EnquiryHoneypot } from "@/components/EnquiryFormFeedback";
+
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Phone, MessageCircle, Mail, MapPin, Clock, Send } from "lucide-react";
 import siteConfig from "@/data/siteConfig.json";
@@ -17,9 +20,13 @@ export default function ContactPage() {
     message: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const attempt = useRef(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError("");
     setIsSubmitting(true);
 
     try {
@@ -27,23 +34,15 @@ export default function ContactPage() {
         ? formData.phone
         : `${formData.countryCode} ${formData.phone}`.trim();
 
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "contact_message",
-          ...formData,
-          phone: fullPhone,
-        }),
-      });
-
-      const data = await res.json();
-      const ref = data.reference || "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&type=contact`);
+      await submitEnquiry({
+        type: "contact_message",
+        ...formData,
+        phone: fullPhone,
+        website_hp: new FormData(e.currentTarget).get("website_hp") || "",
+      }, attempt);
+      router.push("/enquiry/received");
     } catch (err) {
-      console.error(err);
-      const ref = "DVT-2026-0000";
-      router.push(`/enquiry/received?ref=${ref}&type=contact`);
+      setSubmitError(err instanceof Error && err.name !== "TypeError" ? err.message : ENQUIRY_ERROR);
     } finally {
       setIsSubmitting(false);
     }
@@ -150,6 +149,7 @@ export default function ContactPage() {
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <EnquiryHoneypot />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
@@ -233,6 +233,7 @@ export default function ContactPage() {
                 <Send className="w-4 h-4" />
                 <span>{isSubmitting ? "Sending..." : "Submit Message"}</span>
               </button>
+              <EnquiryFormError message={submitError} />
             </form>
           </div>
         </div>
