@@ -13,6 +13,7 @@ import {
 import destinationsData from "@/data/destinationsData.json";
 import packagesData from "@/data/packagesData.json";
 import PackageCard from "@/components/PackageCard";
+import ArunachalPhotoCredit, { arunachalPhotoTitle } from "@/components/ArunachalPhotoCredit";
 
 export function generateStaticParams() {
   return destinationsData.map((dest) => ({
@@ -117,7 +118,7 @@ export default async function DestinationDetailPage({ params }) {
       <section className="relative min-h-[520px] lg:min-h-[620px] flex items-center pt-28 pb-16 bg-[#082D27] overflow-hidden">
         <img
           src={dest.heroImage}
-          alt={dest.name}
+          alt={arunachalPhotoTitle(dest.heroImage) || dest.name}
           className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-1000 scale-100 hover:scale-105"
         />
         {/* Subtle top & bottom vignettes that protect text readability without crushing the photograph */}
@@ -160,6 +161,8 @@ export default async function DestinationDetailPage({ params }) {
           </div>
         </div>
       </section>
+
+      <ArunachalPhotoCredit src={dest.heroImage} className="mx-auto max-w-[1240px] px-4 pt-2 sm:px-6 lg:px-8" />
 
       {/* 2. OVERVIEW & PRACTICAL SPECS */}
       <section className="py-14 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -221,7 +224,7 @@ export default async function DestinationDetailPage({ params }) {
                       <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#082D27]">
                         <img
                           src={h.image}
-                          alt={h.title}
+                          alt={arunachalPhotoTitle(h.image) || h.title}
                           className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                           loading="lazy"
                         />
@@ -232,6 +235,7 @@ export default async function DestinationDetailPage({ params }) {
                         )}
                       </div>
                     )}
+                    <ArunachalPhotoCredit src={h.image} className="px-5 pt-2" />
                     <div className="p-5 flex-1 flex flex-col justify-between">
                       <div>
                         <div className="w-7 h-7 rounded-full bg-[#E9F0EA] text-[#103F36] flex items-center justify-center text-xs font-bold mb-2">

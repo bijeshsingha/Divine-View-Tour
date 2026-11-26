@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import siteConfig from "@/data/siteConfig.json";
 import PhoneInput from "@/components/PhoneInput";
+import ArunachalPhotoCredit, { arunachalPhotoTitle } from "@/components/ArunachalPhotoCredit";
 import {
   initCampaignTracking,
   getCampaignData,
@@ -192,10 +193,12 @@ export default function PackageDetailClient({ pkg }) {
               <div className="relative h-[340px] sm:h-[460px] w-full rounded-2xl overflow-hidden bg-[#082D27] shadow-md">
                 <img
                   src={activeImage}
-                  alt={pkg.title}
+                  alt={arunachalPhotoTitle(activeImage) || pkg.title}
                   className="w-full h-full object-cover transition-all duration-300"
                 />
               </div>
+
+              <ArunachalPhotoCredit src={activeImage} />
 
               {pkg.gallery && pkg.gallery.length > 1 && (
                 <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-2">
@@ -203,7 +206,7 @@ export default function PackageDetailClient({ pkg }) {
                     <button
                       key={i}
                       type="button"
-                      aria-label={`View photo ${i + 1} of ${pkg.title}`}
+                      aria-label={arunachalPhotoTitle(imgUrl) ? `View ${arunachalPhotoTitle(imgUrl)}` : `View photo ${i + 1} of ${pkg.title}`}
                       onClick={() => setActiveImage(imgUrl)}
                       className={`relative w-20 sm:w-24 h-14 sm:h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
                         activeImage === imgUrl ? "border-[#D9A441] scale-105" : "border-transparent opacity-70 hover:opacity-100"

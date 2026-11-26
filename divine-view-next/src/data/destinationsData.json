@@ -66,8 +66,8 @@
     "name": "Arunachal Pradesh",
     "tagline": "High Himalayan Passes, Ancient Monasteries & Monpa Heritage",
     "regionLabel": "Eastern Himalayas",
-    "heroImage": "/images/Tawang/tawang-gate-sela.jpg",
-    "heroCaption": "Welcome Gateway to Tawang at Sela Pass (13,700 ft) under fresh snow",
+    "heroImage": "/images/arunachal/sangetsar-lake.webp",
+    "heroCaption": "Sangetsar (Madhuri) Lake, Tawang district",
     "summary": "Traverse the Eastern Himalayas from subtropical river valleys to 13,700-ft Sela Pass. Visit the 400-year-old Galden Namgyal Lhatse monastery in Tawang, cross high alpine glacial lakes, and experience indigenous Monpa mountain hospitality.",
     "suggestedDays": "6 to 10 days",
     "bestSeason": {
@@ -86,14 +86,14 @@
       {
         "title": "Sela Pass & Sela Lake (13,700 ft)",
         "description": "High-altitude Himalayan gateway connecting West Kameng to Tawang, framed by frozen Sela Lake and Buddhist prayer flags.",
-        "image": "/images/Tawang/tawang-gate-sela.jpg",
-        "caption": "Iconic Welcome to Tawang Gateway at Sela Pass under fresh snow"
+        "image": "/images/arunachal/sela-lake.webp",
+        "caption": "Sela Lake seen from Sela Pass"
       },
       {
         "title": "Tawang Monastery",
         "description": "Asia's second-largest Buddhist monastery, perched like a fortress at 10,000 ft overlooking the Tawang valley.",
-        "image": "/images/Tawang/Tawang1.jpg",
-        "caption": "The historic 400-year-old Tawang Monastery complex"
+        "image": "/images/arunachal/tawang-monastery.webp",
+        "caption": "Tawang Monastery overlooking the valley"
       },
       {
         "title": "Dirang Valley & Monpa Community Heritage",
@@ -103,11 +103,15 @@
       },
       {
         "title": "Bum La Pass & Sangetsar Lake",
-        "description": "High-altitude Indo-China border post at 15,200 ft and the famous Sangetsar (Madhuri) Lake ringed by dead tree trunks."
+        "description": "High-altitude Indo-China border post at 15,200 ft and the famous Sangetsar (Madhuri) Lake ringed by dead tree trunks.",
+        "image": "/images/arunachal/sangetsar-lake.webp",
+        "caption": "Sangetsar (Madhuri) Lake"
       },
       {
         "title": "Jaswant Garh & Nuranang Falls",
-        "description": "Historic 1962 war memorial and the roaring 100-meter Jang waterfall located between Sela Pass and Tawang."
+        "description": "Historic 1962 war memorial and the roaring 100-meter Jang waterfall located between Sela Pass and Tawang.",
+        "image": "/images/arunachal/nuranang-falls.webp",
+        "caption": "Nuranang Falls near Jang"
       }
     ],
     "faqs": [
