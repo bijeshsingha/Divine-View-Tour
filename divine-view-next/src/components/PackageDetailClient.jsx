@@ -647,7 +647,7 @@ export default function PackageDetailClient({ pkg }) {
                   Transparent Holiday Cost
                 </span>
 
-                {pkg.priceMode === "starting_from" && pkg.priceAmount ? (
+                {pkg.priceMode === "starting_from" && pkg.priceAmount != null ? (
                   <div className="mt-1">
                     <span className="text-xs text-[#59665E]">Starting from</span>
                     <div className="flex items-baseline gap-1.5">
@@ -657,7 +657,7 @@ export default function PackageDetailClient({ pkg }) {
                       <span className="text-xs text-[#59665E]">/ person</span>
                     </div>
                   </div>
-                ) : pkg.priceMode === "fixed" && pkg.priceAmount ? (
+                ) : pkg.priceMode === "fixed" && pkg.priceAmount != null ? (
                   <div className="mt-1">
                     <span className="text-xs text-[#59665E]">Package Cost</span>
                     <div className="flex items-baseline gap-1.5">
@@ -747,7 +747,7 @@ export default function PackageDetailClient({ pkg }) {
           <span className="text-[10px] text-[#59665E] uppercase block font-semibold">
             {pkg.priceMode === "starting_from" ? "Starting from" : "Package"}
           </span>
-          {pkg.priceAmount ? (
+          {pkg.priceMode !== "request_quote" && pkg.priceAmount != null ? (
             <span className="font-serif text-xl font-bold text-[#103F36]">
               ₹{pkg.priceAmount.toLocaleString("en-IN")}
             </span>

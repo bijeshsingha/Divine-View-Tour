@@ -45,7 +45,7 @@ export default function AboutPage() {
 
           <div className="relative h-96 rounded-3xl overflow-hidden bg-[#082D27] shadow-xl">
             <img
-              src="/images/Meghalaya/Shillong/Elephant Falls.jpg"
+              src="/images/elephant-falls-shillong.jpg"
               alt="Meghalaya waterfalls"
               className="w-full h-full object-cover"
             />

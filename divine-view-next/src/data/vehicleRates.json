@@ -27,6 +27,7 @@
         "dzire": 1000,
         "ertiga": 1500,
         "innova": 2000,
+        "tt13": 3500,
         "duration": "One-Way Drop / Pickup",
         "footnote": "Confirm pickup/drop coverage within standard city limits"
       }
@@ -68,6 +69,9 @@
         "dzire": 4000,
         "ertiga": 5000,
         "innova": 6000,
+        "tt13": 12500,
+        "tt13": 9500,
+        "tt13": 8500,
         "minDays": 3,
         "rateUnit": "per vehicle / day"
       },
@@ -78,6 +82,7 @@
         "dzire": 4500,
         "ertiga": 5500,
         "innova": 6500,
+        "tt13": 9000,
         "minDays": 3,
         "rateUnit": "per vehicle / day"
       },
@@ -88,6 +93,7 @@
         "dzire": 5000,
         "ertiga": 6000,
         "innova": 7000,
+        "tt13": 9900,
         "minDays": 5,
         "rateUnit": "per vehicle / day",
         "footnote": "Proposed Arunachal rates. High-clearance vehicle recommended for snow/passes"

@@ -11,7 +11,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import destinationsData from "@/data/destinationsData.json";
-import packagesData from "@/data/packagesData.json";
+import { readPricing } from "@/lib/pricingStore";
 import PackageCard from "@/components/PackageCard";
 import ArunachalPhotoCredit, { arunachalPhotoTitle } from "@/components/ArunachalPhotoCredit";
 
@@ -20,6 +20,8 @@ export function generateStaticParams() {
     slug: dest.slug,
   }));
 }
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -62,7 +64,7 @@ export default async function DestinationDetailPage({ params }) {
   if (!dest) notFound();
 
   // Find relevant packages
-  const relevantPackages = packagesData.filter(
+  const relevantPackages = readPricing().packages.filter(
     (pkg) => pkg.destination === dest.slug || pkg.destination === "all"
   );
 

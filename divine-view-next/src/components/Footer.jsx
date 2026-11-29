@@ -193,6 +193,11 @@ export default function Footer() {
                   Privacy Policy
                 </Link>
               </li>
+              <li>
+                <a href="/image-credits.txt" className="hover:text-[#D9A441] transition-colors">
+                  Photo credits
+                </a>
+              </li>
             </ul>
           </div>
         </div>

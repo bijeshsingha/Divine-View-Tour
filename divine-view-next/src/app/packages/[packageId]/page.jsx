@@ -1,17 +1,13 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import packagesData from "@/data/packagesData.json";
+import { readPricing } from "@/lib/pricingStore";
 import PackageDetailClient from "@/components/PackageDetailClient";
 
-export function generateStaticParams() {
-  return packagesData.map((pkg) => ({
-    packageId: pkg.slug,
-  }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
   const { packageId } = await params;
-  const pkg = packagesData.find(
+  const pkg = readPricing().packages.find(
     (p) => p.slug === packageId || p.id === packageId
   );
 
@@ -51,7 +47,7 @@ export async function generateMetadata({ params }) {
 
 export default async function PackageDetailPage({ params }) {
   const { packageId } = await params;
-  const pkg = packagesData.find(
+  const pkg = readPricing().packages.find(
     (p) => p.slug === packageId || p.id === packageId
   );
 
@@ -70,12 +66,14 @@ export default async function PackageDetailPage({ params }) {
         name: pkg.title,
         description: pkg.summary,
         touristType: ["Nature explorer", "Cultural traveller", "Scenic holiday"],
-        offers: {
-          "@type": "Offer",
-          price: pkg.priceAmount || "0",
-          priceCurrency: pkg.priceCurrency,
-          availability: "https://schema.org/InStock",
-        },
+        ...(pkg.priceMode !== "request_quote" && pkg.priceAmount != null ? {
+          offers: {
+            "@type": "Offer",
+            price: pkg.priceAmount,
+            priceCurrency: pkg.priceCurrency,
+            availability: "https://schema.org/InStock",
+          },
+        } : {}),
         provider: {
           "@type": "TravelAgency",
           name: "Divine View Tours",

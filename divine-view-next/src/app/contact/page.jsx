@@ -152,10 +152,13 @@ export default function ContactPage() {
               <EnquiryHoneypot />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
+                  <label htmlFor="contact-name" className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
                     Your Name *
                   </label>
                   <input
+                    id="contact-name"
+                    name="name"
+                    autoComplete="name"
                     type="text"
                     required
                     value={formData.name}
@@ -166,10 +169,11 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
+                  <label htmlFor="contact-phone" className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
                     Phone / WhatsApp *
                   </label>
                   <PhoneInput
+                    id="contact-phone"
                     countryCode={formData.countryCode}
                     onCountryCodeChange={(code) => setFormData({ ...formData, countryCode: code })}
                     value={formData.phone}
@@ -181,10 +185,13 @@ export default function ContactPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
+                  <label htmlFor="contact-email" className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
                     Email Address
                   </label>
                   <input
+                    id="contact-email"
+                    name="email"
+                    autoComplete="email"
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -194,14 +201,17 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
+                  <label htmlFor="contact-subject" className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
                     Subject / Interest
                   </label>
                   <select
+                    id="contact-subject"
+                    name="subject"
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                     className="w-full bg-[#F7F3E9] p-3 rounded-lg border border-[#DEDCCD] text-sm text-[#172C26]"
                   >
+                    <option>General Inquiry</option>
                     <option>Tour Package Inquiry</option>
                     <option>Private Vehicle Hire</option>
                     <option>Arunachal Permit Questions</option>
@@ -212,10 +222,12 @@ export default function ContactPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
+                <label htmlFor="contact-message" className="text-xs font-bold uppercase tracking-wider text-[#59665E] block mb-1">
                   Your Message or Question *
                 </label>
                 <textarea
+                  id="contact-message"
+                  name="message"
                   rows="4"
                   required
                   value={formData.message}

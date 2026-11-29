@@ -45,3 +45,4 @@ next-env.d.ts
 
 # Never commit customer enquiry exports.
 /src/data/enquiries.json
+/src/data/pricing-overrides.json

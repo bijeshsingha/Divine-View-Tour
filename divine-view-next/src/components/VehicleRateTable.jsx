@@ -15,120 +15,15 @@ import {
   MessageCircle,
   ArrowRight
 } from "lucide-react";
-import vehicleData from "@/data/vehicleRates.json";
+import { formatVehicleFare } from "@/lib/vehiclePricing";
 import siteConfig from "@/data/siteConfig.json";
 
-export default function VehicleRateTable({ compact = false }) {
+export default function VehicleRateTable({ vehicleData }) {
   const [activeTab, setActiveTab] = useState("direct"); // "direct", "multiday", "circuits", "sop"
   const poster = vehicleData.posterFares;
   const circuits = vehicleData.circuitRatesWithMarkup;
 
   // COMPACT HOMEPAGE PREVIEW
-  if (compact) {
-    return (
-      <div className="bg-[#FFFDF7] rounded-3xl p-6 sm:p-8 border border-[#DEDCCD] shadow-md space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#DEDCCD] pb-5">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#D9A441] block mb-1">
-              Verified Commercial Fleet
-            </span>
-            <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#103F36]">
-              Private Vehicle Fares from Guwahati
-            </h3>
-            <p className="text-xs sm:text-sm text-[#59665E] mt-1">
-              Official rates for local transfers, same-day excursions, and multi-day mountain circuits.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <Link
-              href="/vehicle-hire"
-              className="bg-[#103F36] hover:bg-[#082D27] text-white font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-lg flex items-center gap-1.5 transition-all shadow-sm"
-            >
-              <span>View full rate sheet</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Quick Highlights Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-[#F7F3E9] border border-[#DEDCCD] space-y-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#59665E] block">
-              Airport Transfers
-            </span>
-            <div className="font-serif text-2xl font-bold text-[#103F36]">
-              From ₹1,000
-            </div>
-            <p className="text-xs text-[#59665E]">
-              Guwahati Airport to City Hotels · Swift Dzire ₹1,000 · Ertiga ₹1,500 · Innova ₹2,000
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#F7F3E9] border border-[#DEDCCD] space-y-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#59665E] block">
-              Same-Day Shillong
-            </span>
-            <div className="font-serif text-2xl font-bold text-[#103F36]">
-              From ₹5,000
-            </div>
-            <p className="text-xs text-[#59665E]">
-              Round-trip from Guwahati · Swift Dzire ₹5,000 · Ertiga ₹6,000 · Innova ₹7,500
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#F7F3E9] border border-[#DEDCCD] space-y-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#59665E] block">
-              Meghalaya Tour (Per Day)
-            </span>
-            <div className="font-serif text-2xl font-bold text-[#103F36]">
-              From ₹4,000 <span className="text-xs font-normal">/ day</span>
-            </div>
-            <p className="text-xs text-[#59665E]">
-              Multi-day tours · Swift Dzire ₹4,000/d · Ertiga ₹5,000/d · Innova ₹6,000/d
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#F7F3E9] border border-[#DEDCCD] space-y-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#59665E] block">
-              Arunachal Pradesh (Per Day)
-            </span>
-            <div className="font-serif text-2xl font-bold text-[#103F36]">
-              From ₹5,000 <span className="text-xs font-normal">/ day</span>
-            </div>
-            <p className="text-xs text-[#59665E]">
-              Tawang mountain sector · Swift Dzire ₹5,000/d · Ertiga ₹6,000/d · Innova ₹7,000/d
-            </p>
-          </div>
-        </div>
-
-        {/* Commercial Badge & Phone Callout */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-[#E9F0EA]/60 border border-[#103F36]/20 text-xs sm:text-sm text-[#103F36]">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#D9A441] shrink-0" />
-            <span>
-              <strong>100% Commercial Tourist Plates:</strong> Verified mountain drivers, commercial permits, GPS tracked, with zero hidden charges.
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <a
-              href={`tel:${siteConfig.phoneRaw}`}
-              className="font-bold underline hover:text-[#D9A441] transition-colors"
-            >
-              Call {siteConfig.phone}
-            </a>
-            <span>or</span>
-            <a
-              href={`tel:${siteConfig.phoneSecondaryRaw}`}
-              className="font-bold underline hover:text-[#D9A441] transition-colors"
-            >
-              {siteConfig.phoneSecondary}
-            </a>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // FULL INTERACTIVE RATE TABLE FOR /vehicle-hire
   return (
     <div className="space-y-8">
@@ -245,21 +140,21 @@ export default function VehicleRateTable({ compact = false }) {
                     <div className="bg-[#F7F3E9] p-2.5 rounded-xl border border-[#DEDCCD] text-center">
                       <span className="block text-[10px] uppercase font-bold text-[#59665E]">Dzire</span>
                       <span className="font-serif text-sm font-bold text-[#103F36]">
-                        ₹{item.dzire.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.dzire)}
                       </span>
                       <span className="block text-[9px] text-[#59665E]">Sedan 1-4p</span>
                     </div>
                     <div className="bg-[#F7F3E9] p-2.5 rounded-xl border border-[#DEDCCD] text-center">
                       <span className="block text-[10px] uppercase font-bold text-[#59665E]">Ertiga</span>
                       <span className="font-serif text-sm font-bold text-[#103F36]">
-                        ₹{item.ertiga.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.ertiga)}
                       </span>
                       <span className="block text-[9px] text-[#59665E]">MUV 4-6p</span>
                     </div>
                     <div className="bg-[#E9F0EA] p-2.5 rounded-xl border border-[#103F36]/20 text-center">
                       <span className="block text-[10px] uppercase font-bold text-[#103F36]">Innova</span>
                       <span className="font-serif text-sm font-bold text-[#103F36]">
-                        ₹{item.innova.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.innova)}
                       </span>
                       <span className="block text-[9px] text-[#59665E]">SUV 5-7p</span>
                     </div>
@@ -307,13 +202,13 @@ export default function VehicleRateTable({ compact = false }) {
                         )}
                       </td>
                       <td className="py-4 px-3 sm:px-4 text-right font-bold text-[#103F36]">
-                        ₹{item.dzire.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.dzire)}
                       </td>
                       <td className="py-4 px-3 sm:px-4 text-right font-bold text-[#103F36]">
-                        ₹{item.ertiga.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.ertiga)}
                       </td>
                       <td className="py-4 px-4 sm:px-6 text-right font-bold text-[#103F36]">
-                        ₹{item.innova.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.innova)}
                       </td>
                     </tr>
                   ))}
@@ -364,21 +259,21 @@ export default function VehicleRateTable({ compact = false }) {
                     <div className="bg-[#F7F3E9] p-2.5 rounded-xl border border-[#DEDCCD] text-center">
                       <span className="block text-[10px] uppercase font-bold text-[#59665E]">Dzire</span>
                       <span className="font-serif text-sm font-bold text-[#103F36]">
-                        ₹{item.dzire.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.dzire)}
                       </span>
                       <span className="block text-[9px] text-[#59665E]">Sedan</span>
                     </div>
                     <div className="bg-[#F7F3E9] p-2.5 rounded-xl border border-[#DEDCCD] text-center">
                       <span className="block text-[10px] uppercase font-bold text-[#59665E]">Ertiga</span>
                       <span className="font-serif text-sm font-bold text-[#103F36]">
-                        ₹{item.ertiga.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.ertiga)}
                       </span>
                       <span className="block text-[9px] text-[#59665E]">MUV</span>
                     </div>
                     <div className="bg-[#E9F0EA] p-2.5 rounded-xl border border-[#103F36]/20 text-center">
                       <span className="block text-[10px] uppercase font-bold text-[#103F36]">Innova</span>
                       <span className="font-serif text-sm font-bold text-[#103F36]">
-                        ₹{item.innova.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.innova)}
                       </span>
                       <span className="block text-[9px] text-[#59665E]">SUV</span>
                     </div>
@@ -421,13 +316,13 @@ export default function VehicleRateTable({ compact = false }) {
                         {item.coverage}
                       </td>
                       <td className="py-4 px-3 sm:px-4 text-right font-bold text-[#103F36]">
-                        ₹{item.dzire.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.dzire)}
                       </td>
                       <td className="py-4 px-3 sm:px-4 text-right font-bold text-[#103F36]">
-                        ₹{item.ertiga.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.ertiga)}
                       </td>
                       <td className="py-4 px-4 sm:px-6 text-right font-bold text-[#103F36]">
-                        ₹{item.innova.toLocaleString("en-IN")}
+                        {formatVehicleFare(item.innova)}
                       </td>
                     </tr>
                   ))}
@@ -483,21 +378,21 @@ export default function VehicleRateTable({ compact = false }) {
                   <div className="bg-[#F7F3E9] p-2.5 rounded-xl border border-[#DEDCCD] text-center">
                     <span className="block text-[10px] uppercase font-bold text-[#59665E]">Dzire</span>
                     <span className="font-serif text-sm font-bold text-[#103F36]">
-                      ₹{item.dzire.toLocaleString("en-IN")}
+                      {formatVehicleFare(item.dzire)}
                     </span>
                     <span className="block text-[9px] text-[#59665E]">/ day</span>
                   </div>
                   <div className="bg-[#F7F3E9] p-2.5 rounded-xl border border-[#DEDCCD] text-center">
                     <span className="block text-[10px] uppercase font-bold text-[#59665E]">Ertiga</span>
                     <span className="font-serif text-sm font-bold text-[#103F36]">
-                      ₹{item.ertiga.toLocaleString("en-IN")}
+                      {formatVehicleFare(item.ertiga)}
                     </span>
                     <span className="block text-[9px] text-[#59665E]">/ day</span>
                   </div>
                   <div className="bg-[#E9F0EA] p-2.5 rounded-xl border border-[#103F36]/20 text-center">
                     <span className="block text-[10px] uppercase font-bold text-[#103F36]">Innova</span>
                     <span className="font-serif text-sm font-bold text-[#103F36]">
-                      ₹{item.innova.toLocaleString("en-IN")}
+                      {formatVehicleFare(item.innova)}
                     </span>
                     <span className="block text-[9px] text-[#59665E]">/ day</span>
                   </div>
@@ -548,13 +443,13 @@ export default function VehicleRateTable({ compact = false }) {
                       </span>
                     </td>
                     <td className="py-4 px-3 sm:px-4 text-right font-bold text-[#103F36]">
-                      ₹{item.dzire.toLocaleString("en-IN")}
+                      {formatVehicleFare(item.dzire)}
                     </td>
                     <td className="py-4 px-3 sm:px-4 text-right font-bold text-[#103F36]">
-                      ₹{item.ertiga.toLocaleString("en-IN")}
+                      {formatVehicleFare(item.ertiga)}
                     </td>
                     <td className="py-4 px-4 sm:px-6 text-right font-bold text-[#103F36]">
-                      ₹{item.innova.toLocaleString("en-IN")}
+                      {formatVehicleFare(item.innova)}
                     </td>
                   </tr>
                 ))}

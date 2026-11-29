@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Save,
@@ -15,14 +15,38 @@ import {
   Inbox,
   LogOut
 } from "lucide-react";
-import initialVehicleRates from "@/data/vehicleRates.json";
-import initialPackagesData from "@/data/packagesData.json";
-
 export default function AdminPricingPage() {
-  const [vehicleRates, setVehicleRates] = useState(initialVehicleRates);
-  const [packages, setPackages] = useState(initialPackagesData);
+  const [vehicleRates, setVehicleRates] = useState(null);
+  const [packages, setPackages] = useState([]);
+  const [revision, setRevision] = useState(null);
+  const [canSave, setCanSave] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/packages?view=pricing", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const pricing = await response.json();
+        setVehicleRates(pricing.vehicleRates);
+        setPackages(pricing.packages);
+        setRevision(pricing.revision);
+        setCanSave(pricing.canSave);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setSaveFailed(true);
+          setStatusMsg("Could not load pricing. Reload the page to try again.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -58,31 +82,28 @@ export default function AdminPricingPage() {
 
   // Save changes to API
   const handleSaveAll = async () => {
+    if (!canSave || isSaving || !vehicleRates) return;
     setIsSaving(true);
     setStatusMsg("");
+    setSaveFailed(false);
 
     try {
-      const [resVehicles, resPackages] = await Promise.all([
-        fetch("/api/vehicle-rates", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(vehicleRates),
+      const response = await fetch("/api/packages", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          revision,
+          vehicleRates: { routes: vehicleRates.routes },
+          packages: packages.map(({ id, priceMode, priceAmount }) => ({ id, priceMode, priceAmount })),
         }),
-        fetch("/api/packages", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(packages),
-        }),
-      ]);
-
-      if (resVehicles.ok && resPackages.ok) {
-        setStatusMsg("All pricing changes successfully saved! Live across all pages.");
-      } else {
-        setStatusMsg("Changes saved in memory. Download JSON backup to persist permanently.");
-      }
-    } catch (err) {
-      console.error(err);
-      setStatusMsg("Changes saved locally in state. Use Download JSON below to update files.");
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Could not save pricing. Please try again.");
+      setRevision(data.revision);
+      setStatusMsg("Pricing saved and applied to the public site.");
+    } catch (error) {
+      setSaveFailed(true);
+      setStatusMsg(error.message || "Could not save pricing. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -98,6 +119,9 @@ export default function AdminPricingPage() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  if (isLoading) return <p className="pt-32 text-center" role="status">Loading pricing…</p>;
+  if (!vehicleRates) return <p className="pt-32 text-center" role="alert">{statusMsg}</p>;
 
   return (
     <main className="min-h-screen bg-[#F7F3E9] text-[#172C26] pt-24 pb-20">
@@ -126,7 +150,7 @@ export default function AdminPricingPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleSaveAll}
-              disabled={isSaving}
+              disabled={!canSave || isSaving}
               className="btn-gold !py-2.5 !px-6 text-sm font-semibold flex items-center gap-2 shadow-md disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
@@ -161,10 +185,16 @@ export default function AdminPricingPage() {
           </Link>
         </div>
 
+        {!canSave && (
+          <p role="status" className="mb-6 rounded-xl border border-[#DEDCCD] bg-[#FFFDF7] p-4 text-sm text-[#59665E]">
+            Use Export to download your changes for publishing. Saving directly from this dashboard requires persistent storage.
+          </p>
+        )}
+
         {/* Status Notification */}
         {statusMsg && (
-          <div className="mb-6 p-4 rounded-xl bg-[#E9F0EA] border border-[#237A50]/30 text-[#103F36] text-sm flex items-center gap-2 shadow-sm animate-in fade-in">
-            <CheckCircle2 className="w-5 h-5 text-[#237A50] shrink-0" />
+          <div role={saveFailed ? "alert" : "status"} className={`mb-6 p-4 rounded-xl border text-sm flex items-center gap-2 ${saveFailed ? "bg-red-50 border-red-200 text-[#9F2F24]" : "bg-[#E9F0EA] border-[#237A50]/30 text-[#103F36]"}`}>
+            {saveFailed ? <AlertCircle className="w-5 h-5 shrink-0" /> : <CheckCircle2 className="w-5 h-5 shrink-0" />}
             <span>{statusMsg}</span>
           </div>
         )}
@@ -222,7 +252,7 @@ export default function AdminPricingPage() {
                     <td className="p-3 text-right">
                       <input
                         type="number"
-                        value={r.ertiga || ""}
+                        value={r.ertiga ?? ""}
                         onChange={(e) => handleRateChange(r.id, "ertiga", e.target.value)}
                         className="w-24 bg-[#F7F3E9] p-2 rounded-lg border border-[#DEDCCD] text-right font-semibold text-[#103F36]"
                       />
@@ -230,7 +260,7 @@ export default function AdminPricingPage() {
                     <td className="p-3 text-right">
                       <input
                         type="number"
-                        value={r.crysta || ""}
+                        value={r.crysta ?? ""}
                         onChange={(e) => handleRateChange(r.id, "crysta", e.target.value)}
                         className="w-24 bg-[#F7F3E9] p-2 rounded-lg border border-[#DEDCCD] text-right font-bold text-[#103F36]"
                       />
@@ -304,7 +334,7 @@ export default function AdminPricingPage() {
                     <input
                       type="number"
                       disabled={pkg.priceMode === "request_quote"}
-                      value={pkg.priceAmount || ""}
+                      value={pkg.priceAmount ?? ""}
                       onChange={(e) => handlePackagePriceChange(pkg.id, "priceAmount", e.target.value)}
                       className="w-28 bg-[#FFFDF7] p-2 rounded-lg border border-[#DEDCCD] text-right text-xs font-bold text-[#103F36] disabled:opacity-40"
                     />
@@ -339,7 +369,8 @@ export default function AdminPricingPage() {
           </span>
           <button
             onClick={handleSaveAll}
-            className="btn-gold !py-1.5 !px-4 text-xs font-semibold"
+            disabled={!canSave || isSaving}
+            className="btn-gold !py-1.5 !px-4 text-xs font-semibold disabled:opacity-50"
           >
             Save All
           </button>

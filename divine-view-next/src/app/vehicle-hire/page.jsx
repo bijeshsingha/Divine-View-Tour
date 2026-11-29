@@ -1,5 +1,10 @@
 import { Suspense } from "react";
 import VehicleHireClient from "@/components/VehicleHireClient";
+import { readPricing } from "@/lib/pricingStore";
+import { featuredVehicleFares } from "@/lib/vehiclePricing";
+
+export const dynamic = "force-dynamic";
+
 
 export const metadata = {
   title: "Guwahati Private Vehicle Hire and Daily Tariffs: Sedan, Ertiga, Innova Crysta",
@@ -48,6 +53,16 @@ export const metadata = {
 };
 
 export default function VehicleHirePage() {
+  const { vehicleRates } = readPricing();
+  const priceSpecifications = (key) => featuredVehicleFares(vehicleRates, key)
+    .filter((fare) => fare.price != null)
+    .map((fare) => ({
+      "@type": "UnitPriceSpecification",
+      name: fare.name,
+      price: fare.price,
+      priceCurrency: vehicleRates.currency,
+      ...(fare.perDay ? { unitCode: "DAY" } : {}),
+    }));
   const vehicleSchemas = {
     "@context": "https://schema.org",
     "@graph": [
@@ -80,40 +95,7 @@ export default function VehicleHirePage() {
                 vehicleConfiguration: "Sedan (1–4 Passengers)",
                 seatingCapacity: 4,
               },
-              priceSpecification: [
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 1000,
-                  priceCurrency: "INR",
-                  name: "Airport Transfer (One-Way)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 3000,
-                  priceCurrency: "INR",
-                  name: "Guwahati Local Sightseeing (8 Hours / 80 KM)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 5000,
-                  priceCurrency: "INR",
-                  name: "Same-Day Shillong Return",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 4000,
-                  priceCurrency: "INR",
-                  unitCode: "DAY",
-                  name: "Meghalaya Multi-Day Circuit (Per Day)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 5000,
-                  priceCurrency: "INR",
-                  unitCode: "DAY",
-                  name: "Arunachal Multi-Day Circuit (Per Day)",
-                },
-              ],
+              priceSpecification: priceSpecifications("dzire"),
             },
             {
               "@type": "Offer",
@@ -123,40 +105,7 @@ export default function VehicleHirePage() {
                 vehicleConfiguration: "MUV (4–6 Passengers)",
                 seatingCapacity: 6,
               },
-              priceSpecification: [
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 1500,
-                  priceCurrency: "INR",
-                  name: "Airport Transfer (One-Way)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 4000,
-                  priceCurrency: "INR",
-                  name: "Guwahati Local Sightseeing (8 Hours / 80 KM)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 6000,
-                  priceCurrency: "INR",
-                  name: "Same-Day Shillong Return",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 5000,
-                  priceCurrency: "INR",
-                  unitCode: "DAY",
-                  name: "Meghalaya Multi-Day Circuit (Per Day)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 6000,
-                  priceCurrency: "INR",
-                  unitCode: "DAY",
-                  name: "Arunachal Multi-Day Circuit (Per Day)",
-                },
-              ],
+              priceSpecification: priceSpecifications("ertiga"),
             },
             {
               "@type": "Offer",
@@ -166,40 +115,7 @@ export default function VehicleHirePage() {
                 vehicleConfiguration: "SUV (5–7 Passengers)",
                 seatingCapacity: 7,
               },
-              priceSpecification: [
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 2000,
-                  priceCurrency: "INR",
-                  name: "Airport Transfer (One-Way)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 4500,
-                  priceCurrency: "INR",
-                  name: "Guwahati Local Sightseeing (8 Hours / 80 KM)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 7500,
-                  priceCurrency: "INR",
-                  name: "Same-Day Shillong Return",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 6000,
-                  priceCurrency: "INR",
-                  unitCode: "DAY",
-                  name: "Meghalaya Multi-Day Circuit (Per Day)",
-                },
-                {
-                  "@type": "UnitPriceSpecification",
-                  price: 7000,
-                  priceCurrency: "INR",
-                  unitCode: "DAY",
-                  name: "Arunachal Multi-Day Circuit (Per Day)",
-                },
-              ],
+              priceSpecification: priceSpecifications("innova"),
             },
             {
               "@type": "Offer",
@@ -300,7 +216,7 @@ export default function VehicleHirePage() {
           </div>
 
           <Suspense fallback={<div className="text-center py-20 text-[#59665E]">Loading vehicle rental desk...</div>}>
-            <VehicleHireClient />
+            <VehicleHireClient vehicleData={vehicleRates} />
           </Suspense>
         </div>
       </main>

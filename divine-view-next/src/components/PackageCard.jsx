@@ -54,10 +54,10 @@ export default function PackageCard({ pkg, travellers, month }) {
         {/* 3. Price, basis & aligned "View journey" link */}
         <div className="pt-5 mt-6 border-t border-[#DDD7CA] flex items-end justify-between gap-4">
           <div>
-            {pkg.priceAmount ? (
+            {pkg.priceMode !== "request_quote" && pkg.priceAmount != null ? (
               <>
                 <span className="text-[10px] uppercase font-semibold tracking-wider text-[#59665E] block leading-none mb-1">
-                  Starting from
+                  {pkg.priceMode === "fixed" ? "Package price" : "Starting from"}
                 </span>
                 <span className="font-serif text-xl sm:text-[22px] font-normal text-[#173D35] block leading-none">
                   ₹{pkg.priceAmount.toLocaleString("en-IN")}

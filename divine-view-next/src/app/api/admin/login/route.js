@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { getAdminUsername, getAdminPassword, generateAdminToken } from "@/lib/adminAuth";
+import { getAdminUsername, getAdminPassword, generateAdminToken, isAdminConfigured, SESSION_MAX_AGE } from "@/lib/adminAuth";
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    if (!isAdminConfigured()) {
+      return NextResponse.json({ success: false, error: "Invalid username or password." }, { status: 401 });
+    }
+
+    const body = await request.json().catch(() => null);
     const { username, password } = body || {};
 
     const expectedUsername = getAdminUsername();
     const expectedPassword = getAdminPassword();
 
-    // Constant-time like basic validation
-    const trimmedUser = (username || "").trim();
-    const trimmedPass = (password || "").trim();
-
-    if (!expectedPassword || trimmedUser !== expectedUsername || trimmedPass !== expectedPassword) {
+    if (typeof username !== "string" || username.trim() !== expectedUsername || password !== expectedPassword) {
       return NextResponse.json(
         { success: false, error: "Invalid username or password." },
         { status: 401 }
@@ -32,7 +32,7 @@ export async function POST(request) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: SESSION_MAX_AGE,
     });
 
     return response;

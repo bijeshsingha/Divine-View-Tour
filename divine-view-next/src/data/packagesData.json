@@ -16,9 +16,9 @@
     "heroImage": "/images/dawki-hero.jpg",
     "gallery": [
       "/images/Meghalaya/Cherrapunjee/Nohkalikai Falls/Nohkalikai Falls1.jpg",
-      "/images/Meghalaya/Dawki/Dawki River.jpg",
-      "/images/Meghalaya/Shillong/Elephant Falls.jpg",
-      "/images/Meghalaya/Cherrapunjee/Double Decker Root Bridge/Double Decker Root Bridge.jpg"
+      "/assets/dawki_river.webp",
+      "/images/elephant-falls-shillong.jpg",
+      "/images/nongriat-double-decker-root-bridge.jpg"
     ],
     "priceMode": "starting_from",
     "priceAmount": 18500,

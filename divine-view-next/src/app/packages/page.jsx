@@ -1,6 +1,8 @@
 import { Suspense } from "react";
-import packagesData from "@/data/packagesData.json";
+import { readPricing } from "@/lib/pricingStore";
 import PackagesFilterClient from "@/components/PackagesFilterClient";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Tour Packages from Guwahati: Meghalaya, Kaziranga and Tawang",
@@ -12,6 +14,7 @@ export const metadata = {
 };
 
 export default function PackagesPage() {
+  const { packages } = readPricing();
   return (
     <main className="min-h-screen bg-[#F7F3E9] pt-24 pb-20">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -32,7 +35,7 @@ export default function PackagesPage() {
             </div>
           }
         >
-          <PackagesFilterClient initialPackages={packagesData} />
+          <PackagesFilterClient initialPackages={packages} />
         </Suspense>
       </div>
     </main>

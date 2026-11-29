@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Calendar, User } from "lucide-react";
 import travelGuidesData from "@/data/travelGuidesData.json";
-import packagesData from "@/data/packagesData.json";
+import { readPricing } from "@/lib/pricingStore";
 import PackageCard from "@/components/PackageCard";
+
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
   return travelGuidesData.map((g) => ({
@@ -55,7 +57,7 @@ export default async function TravelGuideDetailPage({ params }) {
   const guide = travelGuidesData.find((g) => g.slug === slug);
   if (!guide) notFound();
 
-  const relatedPkg = packagesData.find((p) => p.slug === guide.relatedPackage);
+  const relatedPkg = readPricing().packages.find((p) => p.slug === guide.relatedPackage);
   const guideUrl = `https://www.divineviewtours.com/travel-guides/${guide.slug}`;
 
   const articleSchema = {

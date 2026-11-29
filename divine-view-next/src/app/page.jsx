@@ -18,8 +18,11 @@ import HeroFullScreen from "@/components/HeroFullScreen";
 import HeroEditorial from "@/components/HeroEditorial";
 import PackageCard from "@/components/PackageCard";
 import destinationsData from "@/data/destinationsData.json";
-import packagesData from "@/data/packagesData.json";
+import { readPricing } from "@/lib/pricingStore";
+import { featuredVehicleFares, formatVehicleFare } from "@/lib/vehiclePricing";
 import siteConfig from "@/data/siteConfig.json";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: {
@@ -50,6 +53,8 @@ export const metadata = {
 };
 
 export default function HomePage() {
+  const { packages: packagesData, vehicleRates } = readPricing();
+  const vehicleHighlights = ["dzire", "ertiga", "innova"].map((key) => featuredVehicleFares(vehicleRates, key));
   const featuredPackages = [
     packagesData.find((p) => p.slug === "meghalaya-backpacking" || p.slug.includes("meghalaya-backpacking")) || packagesData[0],
     packagesData.find((p) => p.slug === "kaziranga-wildlife-tour-from-guwahati"),
@@ -281,23 +286,23 @@ export default function HomePage() {
               <div className="space-y-2.5 border-t border-[#DEDCCD]/80 pt-4 mb-6">
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Guwahati Airport Transfer</span>
-                  <span className="font-bold text-[#103F36]">₹1,000</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[0][0].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Guwahati Local (8h / 80km)</span>
-                  <span className="font-bold text-[#103F36]">₹3,000</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[0][1].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Same-Day Shillong Return</span>
-                  <span className="font-bold text-[#103F36]">₹5,000</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[0][2].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Meghalaya Multi-Day Tour</span>
-                  <span className="font-bold text-[#103F36]">₹4,000 <span className="text-[10px] font-normal text-[#59665E]">/ day</span></span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[0][3].price)} {vehicleHighlights[0][3].price != null && <span className="text-[10px] font-normal text-[#59665E]">/ day</span>}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Arunachal Pradesh Circuit</span>
-                  <span className="font-bold text-[#103F36]">₹5,000 <span className="text-[10px] font-normal text-[#59665E]">/ day</span></span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[0][4].price)} {vehicleHighlights[0][4].price != null && <span className="text-[10px] font-normal text-[#59665E]">/ day</span>}</span>
                 </div>
               </div>
             </div>
@@ -338,23 +343,23 @@ export default function HomePage() {
               <div className="space-y-2.5 border-t border-[#DEDCCD]/80 pt-4 mb-6">
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Guwahati Airport Transfer</span>
-                  <span className="font-bold text-[#103F36]">₹1,500</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[1][0].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Guwahati Local (8h / 80km)</span>
-                  <span className="font-bold text-[#103F36]">₹4,000</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[1][1].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Same-Day Shillong Return</span>
-                  <span className="font-bold text-[#103F36]">₹6,000</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[1][2].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Meghalaya Multi-Day Tour</span>
-                  <span className="font-bold text-[#103F36]">₹5,000 <span className="text-[10px] font-normal text-[#59665E]">/ day</span></span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[1][3].price)} {vehicleHighlights[1][3].price != null && <span className="text-[10px] font-normal text-[#59665E]">/ day</span>}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Arunachal Pradesh Circuit</span>
-                  <span className="font-bold text-[#103F36]">₹6,000 <span className="text-[10px] font-normal text-[#59665E]">/ day</span></span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[1][4].price)} {vehicleHighlights[1][4].price != null && <span className="text-[10px] font-normal text-[#59665E]">/ day</span>}</span>
                 </div>
               </div>
             </div>
@@ -389,23 +394,23 @@ export default function HomePage() {
               <div className="space-y-2.5 border-t border-[#DEDCCD]/80 pt-4 mb-6">
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Guwahati Airport Transfer</span>
-                  <span className="font-bold text-[#103F36]">₹2,000</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[2][0].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Guwahati Local (8h / 80km)</span>
-                  <span className="font-bold text-[#103F36]">₹4,500</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[2][1].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Same-Day Shillong Return</span>
-                  <span className="font-bold text-[#103F36]">₹7,500</span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[2][2].price)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Meghalaya Multi-Day Tour</span>
-                  <span className="font-bold text-[#103F36]">₹6,000 <span className="text-[10px] font-normal text-[#59665E]">/ day</span></span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[2][3].price)} {vehicleHighlights[2][3].price != null && <span className="text-[10px] font-normal text-[#59665E]">/ day</span>}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs">
                   <span className="text-[#59665E]">Arunachal Pradesh Circuit</span>
-                  <span className="font-bold text-[#103F36]">₹7,000 <span className="text-[10px] font-normal text-[#59665E]">/ day</span></span>
+                  <span className="font-bold text-[#103F36]">{formatVehicleFare(vehicleHighlights[2][4].price)} {vehicleHighlights[2][4].price != null && <span className="text-[10px] font-normal text-[#59665E]">/ day</span>}</span>
                 </div>
               </div>
             </div>

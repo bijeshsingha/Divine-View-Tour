@@ -22,99 +22,36 @@ import {
   HelpCircle,
   Mail
 } from "lucide-react";
-import vehicleData from "@/data/vehicleRates.json";
+import { formatVehicleFare } from "@/lib/vehiclePricing";
 import siteConfig from "@/data/siteConfig.json";
 import VehicleRateTable from "@/components/VehicleRateTable";
 import PhoneInput from "@/components/PhoneInput";
 
-export default function VehicleHireClient() {
+export default function VehicleHireClient({ vehicleData }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramDest = searchParams.get("dest") || "";
   const paramTravellers = searchParams.get("travellers") || "";
 
-  // Combine circuits and poster routes for booking selector
+  const { posterFares, circuitRatesWithMarkup } = vehicleData;
+  const createRoute = (id, name, fare) => ({
+    id,
+    name,
+    minDays: fare.minDays ?? 1,
+    sedan: fare.sedan === undefined ? fare.dzire : fare.sedan,
+    ertiga: fare.ertiga,
+    crysta: fare.crysta === undefined ? fare.innova : fare.crysta,
+    tt13: fare.tt13,
+  });
   const availableCircuits = [
-    {
-      id: "poster-meghalaya",
-      name: "Meghalaya Tour (Shillong, Cherrapunji, Dawki)",
-      minDays: 3,
-      sedan: 4000,
-      ertiga: 5000,
-      crysta: 6000,
-      tt13: 8500,
-      type: "poster"
-    },
-    {
-      id: "poster-kaziranga",
-      name: "Kaziranga & Manas Wildlife Tour",
-      minDays: 3,
-      sedan: 4500,
-      ertiga: 5500,
-      crysta: 6500,
-      tt13: 9000,
-      type: "poster"
-    },
-    {
-      id: "poster-arunachal",
-      name: "Arunachal Pradesh (Bomdila, Dirang, Tawang)",
-      minDays: 5,
-      sedan: 5000,
-      ertiga: 6000,
-      crysta: 7000,
-      tt13: 9900,
-      type: "poster"
-    },
-    {
-      id: "ttaa-grand-11d",
-      name: "Grand Northeast (Meghalaya + Kaziranga + Tawang)",
-      minDays: 11,
-      sedan: 6000,
-      ertiga: 6700,
-      crysta: 7900,
-      tt13: 9900,
-      type: "circuit"
-    },
-    {
-      id: "ttaa-offbeat-9d",
-      name: "Meghalaya Offbeat (Garo Hills, Wari Chora, Jaintia)",
-      minDays: 9,
-      sedan: 6000,
-      ertiga: 6700,
-      crysta: 7900,
-      tt13: 9900,
-      type: "circuit"
-    },
-    {
-      id: "sameday-shillong",
-      name: "Same-Day Shillong Roundtrip from Guwahati",
-      minDays: 1,
-      sedan: 5000,
-      ertiga: 6000,
-      crysta: 7500,
-      tt13: 9500,
-      type: "sameday"
-    },
-    {
-      id: "sameday-kaziranga",
-      name: "Same-Day Kaziranga Roundtrip from Guwahati",
-      minDays: 1,
-      sedan: 6500,
-      ertiga: 8000,
-      crysta: 10000,
-      tt13: 12500,
-      type: "sameday"
-    },
-    {
-      id: "airport-drop",
-      name: "Guwahati Airport Transfer (One-Way)",
-      minDays: 1,
-      sedan: 1000,
-      ertiga: 1500,
-      crysta: 2000,
-      tt13: 3500,
-      type: "transfer"
-    }
+    createRoute("poster-meghalaya", "Meghalaya Tour (Shillong, Cherrapunji, Dawki)", posterFares.multiDayPerDay.find((fare) => fare.id === "multiday-meghalaya")),
+    createRoute("poster-kaziranga", "Kaziranga & Manas Wildlife Tour", posterFares.multiDayPerDay.find((fare) => fare.id === "multiday-kaziranga-manas")),
+    createRoute("poster-arunachal", "Arunachal Pradesh (Bomdila, Dirang, Tawang)", posterFares.multiDayPerDay.find((fare) => fare.id === "multiday-arunachal")),
+    createRoute("ttaa-grand-11d", "Grand Northeast (Meghalaya + Kaziranga + Tawang)", circuitRatesWithMarkup.sectors.find((fare) => fare.id === "meghalaya-kaziranga-tawang-11d")),
+    createRoute("ttaa-offbeat-9d", "Meghalaya Offbeat (Garo Hills, Wari Chora, Jaintia)", circuitRatesWithMarkup.sectors.find((fare) => fare.id === "meghalaya-offbeat-9d")),
+    createRoute("sameday-shillong", "Same-Day Shillong Roundtrip from Guwahati", posterFares.sameDayReturns[0]),
+    createRoute("sameday-kaziranga", "Same-Day Kaziranga Roundtrip from Guwahati", posterFares.sameDayReturns[1]),
+    createRoute("airport-drop", "Guwahati Airport Transfer (One-Way)", posterFares.localAndTransfers.find((fare) => fare.id === "airport-transfer")),
   ];
 
   // Match destination from search params if present
@@ -161,7 +98,7 @@ export default function VehicleHireClient() {
 
   const activeRoute = availableCircuits.find((c) => c.id === selectedRouteId) || availableCircuits[0];
   const dailyRate = activeRoute[selectedVehicle];
-  const estimatedTotal = dailyRate ? dailyRate * Math.max(activeRoute.minDays, daysCount) : null;
+  const estimatedTotal = dailyRate != null ? dailyRate * Math.max(activeRoute.minDays, daysCount) : null;
 
   const handleVehicleEnquiry = async (e) => {
     e.preventDefault();
@@ -207,7 +144,7 @@ export default function VehicleHireClient() {
           </p>
         </div>
 
-        <VehicleRateTable compact={false} />
+        <VehicleRateTable vehicleData={vehicleData} />
       </section>
 
       {/* 2. FLEET SHOWCASE */}
@@ -429,7 +366,7 @@ export default function VehicleHireClient() {
                 Estimated Tariff:
               </span>
               <div className="flex items-baseline gap-2 flex-wrap">
-                {dailyRate ? (
+                {dailyRate != null ? (
                   <>
                     <span className="font-serif text-2xl font-bold text-[#103F36]">
                       ₹{dailyRate.toLocaleString("en-IN")}
@@ -437,7 +374,7 @@ export default function VehicleHireClient() {
                     <span className="text-xs text-[#59665E]">
                       {activeRoute.minDays > 1 ? "/ day" : "fixed"}
                     </span>
-                    {activeRoute.minDays > 1 && estimatedTotal && (
+                    {activeRoute.minDays > 1 && estimatedTotal != null && (
                       <span className="text-xs font-semibold text-[#103F36] bg-[#E9F0EA] px-2.5 py-1 rounded-full ml-2 border border-[#103F36]/20">
                         Total for {daysCount} Days: ₹{estimatedTotal.toLocaleString("en-IN")}
                       </span>
@@ -515,7 +452,7 @@ export default function VehicleHireClient() {
           <div className="pt-2 flex flex-col sm:flex-row items-center gap-4">
             <button
               type="submit"
-              disabled={isSubmitting || !dailyRate || !customerName || !phone}
+              disabled={isSubmitting || dailyRate == null || !customerName || !phone}
               className="bg-[#D9A441] hover:bg-[#C18D2D] text-[#172C26] font-bold text-sm px-8 py-3.5 rounded-full flex items-center justify-center gap-2 w-full sm:w-auto shadow-md disabled:opacity-50 transition-all cursor-pointer"
             >
               <Send className="w-4 h-4" />
@@ -591,7 +528,7 @@ export default function VehicleHireClient() {
               Can we book same-day return trips from Guwahati?
             </h4>
             <p className="text-xs sm:text-sm text-[#59665E] leading-relaxed">
-              Yes! We offer fixed same-day return packages from Guwahati to Shillong (₹5,000 for Dzire), Kaziranga (₹6,500), and Manas (₹6,000) with early morning departure and comfortable evening drop-off in Guwahati.
+              Yes. We offer fixed same-day returns from Guwahati to {posterFares.sameDayReturns.map((fare) => `${fare.destination} (${formatVehicleFare(fare.dzire)} for Dzire)`).join(", ")} with early morning departure and evening drop-off in Guwahati.
             </p>
           </div>
         </div>
